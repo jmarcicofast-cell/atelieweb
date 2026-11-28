@@ -33,6 +33,19 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Links de entrega: somente leitura por código aleatório, sem listagem pública.
+    match /entregas_publicas/{token} {
+      allow get: if resource.data.ativo == true && request.time < resource.data.expira;
+      allow list: if false;
+      allow read, write: if isAdmin();
+      match /partes/{parte} {
+        allow get: if get(/databases/$(database)/documents/entregas_publicas/$(token)).data.ativo == true
+          && request.time < get(/databases/$(database)/documents/entregas_publicas/$(token)).data.expira;
+        allow list: if false;
+        allow read, write: if isAdmin();
+      }
+    }
+
     // Status online/offline mostrado no chat do site
     match /config/status {
       allow read: if true;
