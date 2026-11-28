@@ -955,6 +955,7 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest("button[d
  if(b.dataset.devAction==="toggleAll"){pd.devAllHidden=!pd.devAllHidden;salvarPD();devRefresh();return}
  if(b.dataset.devAction==="addNested"){const row=devTarget(b.dataset.devPath);if(row){(row.subs||(row.subs=[])).push({texto:"",feito:false});row.devCollapsed=false;(pd.etapas||[]).forEach(syncEtapa);salvarPD();devRefresh()}return}
  if(b.dataset.devAction==="deleteNested"){if(!confirm("Excluir esta subtarefa e suas subtarefas?"))return;const parts=b.dataset.devPath.split(":");const at=Number(parts.pop());const parent=devTarget(parts.join(":"));if(parent?.subs){parent.subs.splice(at,1);(pd.etapas||[]).forEach(syncEtapa);salvarPD();devRefresh()}return}
+ if(b.dataset.devAction==="toggleAccess"){pd.devAccessHidden=!pd.devAccessHidden;salvarPD();devRefresh();return}
  if(b.dataset.devAction==="autoDate"){const row=devTarget(b.dataset.devPath);if(row){row.prazo="";salvarPD();devRefresh()}return}
  if(b.dataset.devAction==="hideOne"||b.dataset.devAction==="restoreOne"){const row=devTarget(b.dataset.devPath);if(row){row.devHidden=b.dataset.devAction==="hideOne";salvarPD();devRefresh()}return}
  if(b.dataset.devAction==="up"||b.dataset.devAction==="down"){if(devMoveStep(b.dataset.devPath,b.dataset.devAction==="up"?-1:1)){salvarPD();devRefresh()}return}
@@ -991,7 +992,7 @@ function renderProjeto(){
 ${e.devCollapsed?"":`<div class="devstageBody">${devCard(e,i,-1)}${(e.subs||[]).map((x,k)=>devNested(x,i,k)).join("")}<button class="btn ghost addsub" data-act="addSub" data-e="${i}">＋ Subtarefa</button></div>`}</div>`).join("")}</div>
 <button class="btn sm devnewstage" data-act="addRow" data-list="etapas">＋ Nova etapa</button>
 </div>
-  <div class="sect"><h3>Logins e senhas</h3>
+  <div class="sect"><h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">Logins e senhas <button type="button" class="btn sm" data-dev-action="toggleAccess" aria-expanded="${!p.devAccessHidden}">${p.devAccessHidden?"Mostrar logins e senhas":"Esconder logins e senhas"}</button></h3><div ${p.devAccessHidden?'style="display:none"':""}>
     <div class="secret">Ficam guardados só neste navegador. Marque "entregar" nos acessos que devem ir para o cliente.</div>
     <div class="rows">${(p.acessos||[]).map((a,i)=>`<div class="arow">
       <label class="f">Serviço<input id="ac_s${i}" data-list="acessos" data-i="${i}" data-f="servico" value="${esc(a.servico)}" placeholder="Painel admin, Hostinger, e-mail…"></label>
@@ -1001,7 +1002,7 @@ ${e.devCollapsed?"":`<div class="devstageBody">${devCard(e,i,-1)}${(e.subs||[]).
       <label class="f full">Observação<input id="ac_o${i}" data-list="acessos" data-i="${i}" data-f="obs" value="${esc(a.obs)}" placeholder="Ex.: trocar a senha no primeiro acesso"></label>
       <div class="ctl"><label class="chk"><input type="checkbox" id="ac_e${i}" data-list="acessos" data-i="${i}" data-f="entregar" ${a.entregar!==false?"checked":""}>Entregar ao cliente</label><button class="btn sm ghost danger" data-act="rmRow" data-list="acessos" data-i="${i}">Remover</button></div>
     </div>`).join("")}</div>
-    <button class="btn sm" data-act="addRow" data-list="acessos" style="margin-top:8px">+ Acesso</button>
+    <button class="btn sm" data-act="addRow" data-list="acessos" style="margin-top:8px">+ Acesso</button></div>
   </div>
   <div class="sect"><h3>Links</h3>
     <div class="rows">${(p.links||[]).map((l,i)=>`<div class="lrow"><input id="lk_t${i}" data-list="links" data-i="${i}" data-f="titulo" value="${esc(l.titulo)}" placeholder="Site no ar, repositório, Figma…"><input id="lk_u${i}" data-list="links" data-i="${i}" data-f="url" value="${esc(l.url)}" placeholder="https://">
