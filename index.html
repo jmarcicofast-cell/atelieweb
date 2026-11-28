@@ -289,6 +289,8 @@ h1{font-size:clamp(27px,3vw,36px);letter-spacing:-.045em;line-height:1.1}h2{font
 .awCompactCard{padding:11px 12px;cursor:default}.awCompactTop{display:flex;align-items:flex-start;gap:7px}.awOpenCard{background:none;border:0;padding:1px 0;text-align:left;font:600 14px/1.45 var(--f-body);color:inherit;cursor:pointer;flex:1;min-width:0;overflow-wrap:anywhere}.awOpenCard:hover{color:var(--accent);text-decoration:underline}.awCompactCard .awKanPath{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:5px 0;font-size:11px}.awCompactCard .scheduleStatus{font-size:11px}
 .awTaskOverlay{position:fixed;inset:0;z-index:35;display:flex;align-items:flex-start;justify-content:center;padding:32px 14px;overflow:auto;background:#16132385;backdrop-filter:blur(2px)}.awTaskDialog{width:min(900px,100%);background:var(--surface);border:1px solid var(--line);border-radius:15px;box-shadow:0 20px 70px #0004;min-width:0}.awTaskDialogHead,.awTaskDialogFoot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 22px}.awTaskDialogHead{border-bottom:1px solid var(--line)}.awTaskDialogHead small{font-size:10px;letter-spacing:.07em;color:var(--muted)}.awTaskDialogHead h2{font-size:20px;margin:4px 0 0}.awTaskDialogBody{display:grid;grid-template-columns:minmax(0,1fr) 235px;gap:24px;padding:22px}.awTaskMain,.awTaskAside{min-width:0}.awTaskName input{font-size:19px;font-weight:650}.awCardBreadcrumb{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-bottom:10px}.awCardSection{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.awCardSection h3,.awTaskAside h3{font-size:15px;margin:0 0 12px}.awCardSection h3 small{font-size:12px;color:var(--muted)}.awCardSection .f{margin:9px 0}.awCardSectionHead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.awCardSectionHead h3{margin:0}.awCardChecklist{display:flex;flex-direction:column;gap:6px;margin-top:10px}.awCheckRow{display:flex;align-items:center;gap:6px}.awCheckRow input[type=checkbox]{width:17px;flex:none}.awCheckRow .awCheckText{min-width:0;flex:1}.awCardEmpty,.awCardDue,.awTaskAside small{font-size:12px;color:var(--muted)}.awTaskAside{border-left:1px solid var(--line);padding-left:19px;display:flex;flex-direction:column;gap:10px}.awTaskAside h3{margin:6px 0 0}.awTaskAside .btn{text-align:left}.awTaskDialogFoot{border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.awTaskOverlay .devattachmentgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 @media(max-width:650px){.awTaskOverlay{padding:12px 6px}.awTaskDialogBody{grid-template-columns:1fr;gap:18px;padding:15px}.awTaskAside{border-left:0;border-top:1px solid var(--line);padding:15px 0 0}.awTaskDialogHead,.awTaskDialogFoot{padding:12px 15px}}
+</style><style>
+.awLiveGrip{cursor:grab;touch-action:none;user-select:none}.awCompactCard{cursor:grab}.awCompactCard .awOpenCard{cursor:pointer}.awLiveSource{display:none!important}.awLivePlaceholder{flex-shrink:0;box-sizing:border-box;border:2px dashed var(--accent,#8252d5);border-radius:11px;background:#8b5cf61c;min-height:38px;pointer-events:none}.awLiveGhost{position:fixed!important;left:0;top:0;z-index:9999;pointer-events:none!important;margin:0!important;box-sizing:border-box;box-shadow:0 12px 30px #20143638!important;border-color:var(--accent,#8252d5)!important;opacity:.97;will-change:transform}.awLiveGhost *{pointer-events:none!important}.awLiveDragging,.awLiveDragging *{cursor:grabbing!important;user-select:none!important}
 </style></head>
 <body>
 
@@ -961,13 +963,69 @@ function devDropTarget(ev){
  const el=ev.target.closest("[data-dev-drop]");if(!el)return null;const to=el.dataset.devDrop,target=devTarget(to);if(!target||awContains(source,target))return null;
  const rect=el.getBoundingClientRect(),ratio=(ev.clientY-rect.top)/Math.max(1,rect.height);const mode=ratio<.25?"before":ratio>.75?"after":"inside";return {el,from,to,mode};
 }
-document.addEventListener("dragstart",ev=>{const h=ev.target.closest("[data-dev-drag]");if(!h||!pd)return;devDragging={project:pd.id,path:h.dataset.devDrag};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",h.dataset.devDrag)});
+document.addEventListener("dragstart",ev=>{if(ev.target.closest(".awCompactCard")){ev.preventDefault();return}const h=ev.target.closest("[data-dev-drag]");if(!h||!pd)return;devDragging={project:pd.id,path:h.dataset.devDrag};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",h.dataset.devDrag)});
 document.addEventListener("dragover",ev=>{const hit=devDropTarget(ev);devClearDrop();if(!hit)return;ev.preventDefault();ev.dataTransfer.dropEffect="move";hit.el.classList.add(hit.mode==="before"?"devdropbefore":hit.mode==="after"?"devdropafter":hit.mode==="inside"?"awDropInside":"awDropActive")});
 document.addEventListener("drop",ev=>{const hit=devDropTarget(ev);if(!hit)return;ev.preventDefault();devClearDrop();devDragging=null;let ok=false;if(hit.mode==="board"){const l=awLocation(hit.from);if(l.row){const dst=hit.to&&awLocation(hit.to);if(dst&&dst.row!==l.row&&dst.list===l.list){l.list.splice(l.at,1);l.list.splice(l.list.indexOf(dst.row),0,l.row)}awSetStatus(l.row,hit.status);awSync();ok=true}}else ok=devMove(hit.from,hit.to,hit.mode);if(ok){salvarPD();devRefresh();toast("Tarefa atualizada")}});
 document.addEventListener("dragend",()=>{devDragging=null;devClearDrop()});
+
+let awLiveDrag=null,awSuppressCardClick=false;
+function awLiveRects(board){return new Map(Array.from(board.querySelectorAll(".awKanCard:not(.awLiveSource)"),el=>[el,el.getBoundingClientRect()]))}
+function awLiveAnimate(rects){for(const [el,old] of rects){if(!el.isConnected)continue;const next=el.getBoundingClientRect(),dy=old.top-next.top,dx=old.left-next.left;if(Math.abs(dx)+Math.abs(dy)>1&&el.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){el.getAnimations().filter(a=>a.id==="awCardShift").forEach(a=>a.cancel());const anim=el.animate([{transform:"translate("+dx+"px,"+dy+"px)"},{transform:"translate(0,0)"}],{duration:170,easing:"ease-out"});anim.id="awCardShift"}}}
+function awLivePlace(d){
+ d.ghost.style.transform="translate3d("+(d.x-d.offsetX)+"px,"+(d.y-d.offsetY)+"px,0) rotate(2deg)";
+ const hit=document.elementFromPoint(d.x,d.y),col=hit?.closest("[data-aw-status-drop]");
+ if(!col||!d.board.contains(col)){d.valid=false;return}
+ const list=col.querySelector(".awKanCards");if(!list)return;
+ d.valid=true;d.col=col;
+ const cards=Array.from(list.children).filter(el=>el.matches(".awKanCard")&&el!==d.card);
+ const before=cards.find(el=>{const rect=el.getBoundingClientRect();return d.y<rect.top+rect.height/2})||null;
+ const next=d.placeholder.nextElementSibling;
+ if(d.placeholder.parentElement===list&&((next===before)||(!before&&(!next||next===d.card&&!next.nextElementSibling))||(next===d.card&&next.nextElementSibling===before)))return;
+ const rects=awLiveRects(d.board);list.insertBefore(d.placeholder,before);awLiveAnimate(rects);
+}
+function awLiveTick(){
+ const d=awLiveDrag;if(!d?.active)return;
+ const board=d.board,br=board.getBoundingClientRect(),ov=board.closest(".ov");let moved=false;
+ if(d.y>=br.top-24&&d.y<=br.bottom+24){const left=d.x-br.left,right=br.right-d.x;const speed=left>=0&&left<55?-Math.ceil((55-left)/6):right>=0&&right<55?Math.ceil((55-right)/6):0;if(speed){const old=board.scrollLeft;board.scrollLeft+=speed;moved=moved||old!==board.scrollLeft}}
+ if(ov){const r=ov.getBoundingClientRect(),top=d.y-r.top,bottom=r.bottom-d.y;const speed=top>=0&&top<65?-Math.ceil((65-top)/6):bottom>=0&&bottom<65?Math.ceil((65-bottom)/6):0;if(speed){const old=ov.scrollTop;ov.scrollTop+=speed;moved=moved||old!==ov.scrollTop}}
+ if(moved)awLivePlace(d);d.raf=requestAnimationFrame(awLiveTick)
+}
+function awLiveStart(d){
+ const rect=d.card.getBoundingClientRect();d.offsetX=Math.max(0,Math.min(rect.width,d.startX-rect.left));d.offsetY=Math.max(0,Math.min(rect.height,d.startY-rect.top));
+ const ghost=d.card.cloneNode(true);ghost.classList.add("awLiveGhost");ghost.removeAttribute("data-aw-board-card");ghost.setAttribute("aria-hidden","true");ghost.style.width=rect.width+"px";document.body.append(ghost);d.ghost=ghost;
+ const placeholder=document.createElement("div");placeholder.className="awLivePlaceholder";placeholder.style.height=rect.height+"px";placeholder.setAttribute("aria-hidden","true");d.card.before(placeholder);d.placeholder=placeholder;d.card.classList.add("awLiveSource");d.active=true;d.col=d.card.closest("[data-aw-status-drop]");d.valid=true;
+ document.body.classList.add("awLiveDragging");awSuppressCardClick=true;awLivePlace(d);d.raf=requestAnimationFrame(awLiveTick)
+}
+function awLiveFinish(commit){
+ const d=awLiveDrag;if(!d)return;awLiveDrag=null;if(!d.active)return;
+ cancelAnimationFrame(d.raf);let changed=false;
+ if(commit&&d.valid&&d.col&&pd?.id===d.project&&d.board.isConnected){
+  const row=devTarget(d.path),status=d.col.dataset.awStatusDrop;
+  if(row&&awStatuses.some(([v])=>v===status)){
+   const list=d.placeholder.parentElement;let order=0;
+   for(const el of Array.from(list.children)){if(el===d.card)continue;const target=el===d.placeholder?row:el.matches(".awKanCard")?devTarget(el.dataset.awBoardCard):null;if(target){target.devBoardOrder=order++;}}
+   awSetStatus(row,status);awSync();changed=true
+  }
+ }
+ d.ghost.remove();d.placeholder.remove();d.card.classList.remove("awLiveSource");document.body.classList.remove("awLiveDragging");
+ if(changed){salvarPD();devRefresh()}
+ setTimeout(()=>{awSuppressCardClick=false},0)
+}
+document.addEventListener("pointerdown",ev=>{
+ if(awLiveDrag||!pd||ev.button!==0||!ev.isPrimary)return;const card=ev.target.closest(".awCompactCard");if(!card||ev.target.closest("input,select,textarea,a"))return;
+ if(ev.pointerType==="touch"&&!ev.target.closest(".awLiveGrip"))return;
+ const board=card.closest(".awKanban");if(!board)return;awLiveDrag={card,board,path:card.dataset.awBoardCard,project:pd.id,pointer:ev.pointerId,startX:ev.clientX,startY:ev.clientY,x:ev.clientX,y:ev.clientY,active:false}
+});
+document.addEventListener("pointermove",ev=>{const d=awLiveDrag;if(!d||d.pointer!==ev.pointerId)return;d.x=ev.clientX;d.y=ev.clientY;if(!d.active){if(Math.hypot(d.x-d.startX,d.y-d.startY)<6)return;awLiveStart(d)}if(ev.cancelable)ev.preventDefault();awLivePlace(d)},{passive:false});
+document.addEventListener("pointerup",ev=>{if(awLiveDrag?.pointer===ev.pointerId){if(awLiveDrag.active){awLiveDrag.x=ev.clientX;awLiveDrag.y=ev.clientY;awLivePlace(awLiveDrag)}awLiveFinish(true)}});
+document.addEventListener("pointercancel",ev=>{if(awLiveDrag?.pointer===ev.pointerId)awLiveFinish(false)});
+window.addEventListener("blur",()=>awLiveFinish(false));
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&awLiveDrag?.active){ev.preventDefault();ev.stopImmediatePropagation();awLiveFinish(false)}},true);
+document.addEventListener("click",ev=>{if(awSuppressCardClick){ev.preventDefault();ev.stopImmediatePropagation()}},true);
+
 function awTaskDate(path,z){const ps=awParts(path);let row=pd.etapas[ps[0]],due=row?.prazo||z.rows[ps[0]]?.due||"";for(let j=1;j<ps.length;j++){row=row?.subs?.[ps[j]];due=row?.prazo||(j===1?z.rows[ps[0]]?.subrows?.[ps[j]]?.due:due)||due}return due}
 let awCardRow=null;
-function awBoard(p,z){const items=awEntries(p).filter(x=>!x.row.subs?.length);return '<div class="awKanban">'+awStatuses.map(([status,label])=>{const cards=items.filter(x=>awStatus(x.row)===status);return '<section class="awKanCol" data-aw-status-drop="'+status+'"><div class="awKanHead"><span class="awStatusDot '+status+'"></span><b>'+label+'</b><span class="awKanCount">'+cards.length+'</span><button type="button" class="btn sm ghost" data-dev-action="newBoard" data-aw-status="'+status+'" aria-label="Nova tarefa">＋</button></div><div class="awKanCards">'+cards.map(({row,path,parents})=>{const due=awTaskDate(path,z);return `<article class="awKanCard awCompactCard" data-aw-board-card="${path}"><div class="awCompactTop"><span class="devgrip" draggable="true" data-dev-drag="${path}" title="Arrastar">⠿</span><button type="button" class="awOpenCard" data-dev-action="openCard" data-dev-path="${path}">${esc(row.texto||"Nova tarefa sem título")}</button></div>${parents?`<div class="awKanPath" title="${esc(parents)}">${esc(parents.split(" / ").slice(-2).join(" / "))}</div>`:""}<div class="awKanMeta">${row.devOwner?`<span>${esc(row.devOwner)}</span>`:""}${due?`<span>${dtBR(due)}</span>`:""}${row.devPriority&&row.devPriority!=="Normal"?`<span>${esc(row.devPriority)}</span>`:""}${row.devFiles?.length?`<span>📎 ${row.devFiles.length}</span>`:""}${row.devNote?'<span>≡ Notas</span>':""}</div>${scheduleState(due,row.feito,z.business)}</article>`}).join("")+'</div><button type="button" class="awKanNew" data-dev-action="newBoard" data-aw-status="'+status+'">＋ Nova tarefa</button></section>'}).join("")+'</div>'}
+function awBoard(p,z){const items=awEntries(p).filter(x=>!x.row.subs?.length);return '<div class="awKanban">'+awStatuses.map(([status,label])=>{const cards=items.filter(x=>awStatus(x.row)===status).map((x,i)=>({...x,order:Number.isFinite(x.row.devBoardOrder)?x.row.devBoardOrder:i})).sort((a,b)=>a.order-b.order);return '<section class="awKanCol" data-aw-status-drop="'+status+'"><div class="awKanHead"><span class="awStatusDot '+status+'"></span><b>'+label+'</b><span class="awKanCount">'+cards.length+'</span><button type="button" class="btn sm ghost" data-dev-action="newBoard" data-aw-status="'+status+'" aria-label="Nova tarefa">＋</button></div><div class="awKanCards">'+cards.map(({row,path,parents})=>{const due=awTaskDate(path,z);return `<article class="awKanCard awCompactCard" data-aw-board-card="${path}"><div class="awCompactTop"><span class="devgrip awLiveGrip" draggable="false" title="Arraste para mover o cartão" aria-hidden="true">⠿</span><button type="button" class="awOpenCard" data-dev-action="openCard" data-dev-path="${path}">${esc(row.texto||"Nova tarefa sem título")}</button></div>${parents?`<div class="awKanPath" title="${esc(parents)}">${esc(parents.split(" / ").slice(-2).join(" / "))}</div>`:""}<div class="awKanMeta">${row.devOwner?`<span>${esc(row.devOwner)}</span>`:""}${due?`<span>${dtBR(due)}</span>`:""}${row.devPriority&&row.devPriority!=="Normal"?`<span>${esc(row.devPriority)}</span>`:""}${row.devFiles?.length?`<span>📎 ${row.devFiles.length}</span>`:""}${row.devNote?'<span>≡ Notas</span>':""}</div>${scheduleState(due,row.feito,z.business)}</article>`}).join("")+'</div><button type="button" class="awKanNew" data-dev-action="newBoard" data-aw-status="'+status+'">＋ Nova tarefa</button></section>'}).join("")+'</div>'}
 function awCloseCard(){awCardRow=null;document.querySelector(".awTaskOverlay")?.remove();if(pd)devRefresh()}
 function awRenderCard(focus=false){
  const root=$("#modalRoot");root.querySelector(".awTaskOverlay")?.remove();if(!pd||!awCardRow)return;
