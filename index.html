@@ -783,7 +783,7 @@ function mProjeto(id,tab){
 }
 function todosAnexos(p){
   const prop=p.propostaId?byId(S.propostas,p.propostaId):null;
-  return [...(p.anexos||[]).map((a,i)=>({...a,origem:"projeto",i})),...((prop&&prop.anexos)||[]).map((a,i)=>({...a,origem:"proposta",i}))];
+  const all=[...(p.anexos||[]).map((a,i)=>({...a,origem:"projeto",i})),...((prop&&prop.anexos)||[]).map((a,i)=>({...a,origem:"proposta",i}))];const walk=(rows,parents=[])=>{(rows||[]).forEach(row=>{const path=[...parents,row.texto||"Tarefa"];(row.devFiles||[]).forEach(a=>all.push({...a,origem:"tarefa",tarefa:path.join(" / ")}));walk(row.subs,path)})};walk(p.etapas);return all.filter((a,i)=>all.findIndex(b=>b.id===a.id)===i);
 }
 const ehImg=a=>/\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(a.nome||"")||/^image\//.test(a.tipo||"");
 const tamFmt=b=>b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round((b||0)/1024))+" KB";
@@ -798,7 +798,7 @@ function renderAnexosProj(){
   <div id="pupmsg" style="font-size:13px;color:var(--muted);margin-top:6px"></div>
   <div class="gfil">${[["todos",`Todos (${all.length})`],["imagens",`Imagens (${nImg})`],["arquivos",`Arquivos (${all.length-nImg})`]].map(([k,l])=>`<button class="btn sm ${galFiltro===k?"primary":""}" data-act="galFiltro" data-f="${k}">${l}</button>`).join("")}</div>
   ${list.length?`<div class="gal">${list.map(a=>`<div class="gi"><div class="th" data-act="${ehImg(a)?"verImg":"openFile"}" data-file="${esc(a.id)}" data-nome="${esc(a.nome)}">${ehImg(a)?`<img data-thumb="${esc(a.id)}" alt="${esc(a.nome)}">`:`<span class="ic">${esc((a.nome.split(".").pop()||"arq").slice(0,4))}</span>`}</div>
-    <div class="meta"><b title="${esc(a.nome)}">${esc(a.nome)}</b><small>${tamFmt(a.tam)} · ${a.origem==="proposta"?"da proposta":"do projeto"}${a.em?` · ${dtBR(a.em)}`:""}</small></div>
+    <div class="meta"><b title="${esc(a.nome)}">${esc(a.nome)}</b><small>${tamFmt(a.tam)} · ${a.origem==="proposta"?"da proposta":a.origem==="tarefa"?esc(a.tarefa):"do projeto"}${a.em?` · ${dtBR(a.em)}`:""}</small></div>
     <div class="acts"><button data-act="baixarArq" data-file="${esc(a.id)}">Baixar</button>${a.origem==="projeto"?`<button data-act="rmAnexoProj" data-i="${a.i}">Remover</button>`:""}</div></div>`).join("")}</div>`
   :`<div class="empty"><b>${all.length?"Nada neste filtro":"Nenhum anexo ainda"}</b>${all.length?"":"Guarde aqui logo, fotos, textos e arquivos que o cliente mandou."}</div>`}
   <div class="mfoot"><div class="g"></div><div class="g"><button class="btn" data-act="close">Fechar</button></div></div>`,true);
@@ -1016,7 +1016,7 @@ ${e.devCollapsed?"":`<div class="devstageBody">${devCard(e,i,-1)}${(e.subs||[]).
   <div class="mfoot"><div class="g"><button class="btn danger" data-act="del" data-col="projetos" data-id="${p.id}">Excluir projeto</button></div>
   <div class="g"><button class="btn" data-act="close">Fechar</button><button class="btn primary" data-act="verEntrega">Gerar documento de entrega</button></div></div>`,true);
 }
-function entregaHTML(p){
+function entregaHTML(p,embedded=null){
   const P=S.perfil,c=byId(S.clientes,p.clienteId)||{};
   const ac=(p.acessos||[]).filter(a=>a.entregar!==false&&(a.servico||a.login||a.senha));
   const lk=(p.links||[]).filter(l=>l.entregar!==false&&l.url);
@@ -1036,6 +1036,7 @@ function entregaHTML(p){
   ${lk.length?H("Links")+`<table style="width:100%;border-collapse:collapse;font-size:13px">${lk.map(l=>`<tr style="border-bottom:1px solid #e3e6ec"><td style="padding:7px 8px 7px 0;width:35%;font-weight:600">${esc(l.titulo||"Link")}</td><td style="padding:7px 0">${link(l.url)}</td></tr>`).join("")}</table>`:""}
   ${ac.length?H("Acessos")+`<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#f0f2f6"><th style="text-align:left;padding:7px">Serviço</th><th style="text-align:left;padding:7px">Login</th><th style="text-align:left;padding:7px">Senha</th></tr></thead><tbody>
     ${ac.map(a=>`<tr style="border-bottom:1px solid #e3e6ec;vertical-align:top"><td style="padding:7px"><b>${esc(a.servico||"—")}</b>${a.url?`<br>${link(a.url)}`:""}${a.obs?`<br><span style="color:#5d6676;font-size:12px">${esc(a.obs)}</span>`:""}</td><td style="padding:7px;font-family:'IBM Plex Mono',monospace;word-break:break-all">${esc(a.login||"—")}</td><td style="padding:7px;font-family:'IBM Plex Mono',monospace;word-break:break-all">${esc(a.senha||"—")}</td></tr>`).join("")}</tbody></table>`:""}
+  ${todosAnexos(p).length?H("Anexos")+`<div style="font-size:12px;color:#5d6676">Arquivos incluídos na entrega. No HTML exportado, os arquivos disponíveis ficam incorporados ao documento.</div><ul>${todosAnexos(p).map(a=>`<li style="margin:8px 0"><b>${esc(a.nome)}</b>${a.tarefa?` · ${esc(a.tarefa)}`:""} · ${embedded?embedded[a.id]?`<a href="${esc(embedded[a.id])}" download="${esc(a.nome)}">Baixar arquivo</a>${/^data:image\/(png|jpeg|gif|webp|bmp|avif);/i.test(embedded[a.id])?` <a href="#img-${esc(a.id)}">Ver imagem</a><details id="img-${esc(a.id)}"><summary>Visualizar imagem</summary><img src="${esc(embedded[a.id])}" alt="${esc(a.nome)}" style="max-width:100%;max-height:450px"></details>`:""}`:"Arquivo indisponível":`<button type="button" class="btn sm" data-act="${ehImg(a)?"verImg":"baixarArq"}" data-file="${esc(a.id)}">${ehImg(a)?"Ver imagem":"Baixar arquivo"}</button>`}</li>`).join("")}</ul>`:""}
   ${p.instrucoes?H("Como usar")+`<div style="white-space:pre-wrap">${esc(p.instrucoes)}</div>`:""}
   ${et.length?H("O que foi entregue")+`<ul style="margin:0;padding-left:20px">${et.map(e=>{const sb=(e.subs||[]).filter(x=>x.feito&&x.texto);return `<li><b style="font-weight:600">${esc(e.texto)}</b>${sb.length?`<ul style="margin:2px 0 6px;padding-left:18px">${sb.map(x=>`<li>${esc(x.texto)}</li>`).join("")}</ul>`:""}</li>`}).join("")}</ul>`:""}
   ${p.garantia?H("Suporte e garantia")+`<div>${esc(p.garantia)}</div>`:""}
@@ -1043,9 +1044,9 @@ function entregaHTML(p){
     <td style="width:45%;border-top:1px solid #1d2330;padding-top:6px;text-align:center">${esc(P.nome||"Prestador")}<br><span style="color:#6b7383">Entregue por</span></td><td></td>
     <td style="width:45%;border-top:1px solid #1d2330;padding-top:6px;text-align:center">${esc(c.nome||"Cliente")}<br><span style="color:#6b7383">Recebido por</span></td></tr></table></div>`;
 }
-function entregaFile(p){return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Entrega — ${esc(p.titulo||"Projeto")}</title>
+function entregaFile(p,embedded=null){return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Entrega — ${esc(p.titulo||"Projeto")}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>@page{size:A4;margin:16mm}body{margin:0;background:#e9ecf1}.p{background:#fff;max-width:794px;margin:24px auto;padding:48px 56px;box-shadow:0 4px 20px rgba(0,0,0,.08)}@media print{body{background:#fff}.p{box-shadow:none;margin:0;padding:0;max-width:none}}</style></head><body><div class="p">${entregaHTML(p)}</div></body></html>`}
+<style>@page{size:A4;margin:16mm}body{margin:0;background:#e9ecf1}.p{background:#fff;max-width:794px;margin:24px auto;padding:48px 56px;box-shadow:0 4px 20px rgba(0,0,0,.08)}@media print{body{background:#fff}.p{box-shadow:none;margin:0;padding:0;max-width:none}}</style></head><body><div class="p">${entregaHTML(p,embedded)}</div></body></html>`}
 function entregaTexto(p){
   const c=byId(S.clientes,p.clienteId)||{};const L=[];
   L.push(`*${p.titulo||"Projeto"}* — entrega`,`Cliente: ${c.nome||""}`,"");
@@ -1057,7 +1058,7 @@ function entregaTexto(p){
 function mEntrega(){
   const p=pd;
   openModal(`${mhead("Documento de entrega")}<div class="docpaper">${entregaHTML(p)}</div>
-  <p style="color:var(--muted);font-size:13px;margin:12px 0 0">Gerado a partir do que você preencheu. Só entram os acessos e links marcados como "entregar" e as etapas concluídas.</p>
+  <p style="color:var(--muted);font-size:13px;margin:12px 0 0">Gerado a partir do que você preencheu. Entram os acessos e links marcados como "entregar", as etapas concluídas e os anexos do projeto, proposta e tarefas. Revise os arquivos antes de enviar. Para abrir anexos fora do sistema, use Baixar HTML; o PDF não incorpora arquivos.</p>
   <div class="mfoot"><div class="g"><button class="btn" data-act="voltarProj">Voltar e editar</button><button class="btn" data-act="copyEntrega">Copiar texto</button></div>
   <div class="g"><button class="btn" data-act="dlEntrega">Baixar HTML</button><button class="btn primary" data-act="printEntrega">Imprimir / PDF</button></div></div>`,true);
 }
@@ -1548,7 +1549,7 @@ document.addEventListener("click",async e=>{
   else if(act==="verSenha"){const el=document.getElementById("ac_p"+a.dataset.i);const show=el.type==="password";el.type=show?"text":"password";a.textContent=show?"Ocultar":"Ver"}
   else if(act==="verEntrega"){await persistPD();mEntrega()}
   else if(act==="voltarProj")renderProjeto();
-  else if(act==="dlEntrega"){baixar(`entrega-${(pd.titulo||"projeto").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}.html`,new Blob([entregaFile(pd)],{type:"text/html"}));toast("Arquivo baixado")}
+  else if(act==="dlEntrega"){const project=pd;const embedded=Object.create(null);for(const a of todosAnexos(project)){try{const f=await idbGet("arquivos",a.id);if(f?.blob){const data=await toB64(f.blob);const safeType=/^data:image\/(png|jpeg|gif|webp|bmp|avif);base64,/i.test(data);embedded[a.id]=safeType?data:data.replace(/^data:[^,]*,/, "data:application/octet-stream;base64,")}}catch(err){}}baixar(`entrega-${(pd.titulo||"projeto").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}.html`,new Blob([entregaFile(project,embedded)],{type:"text/html"}));toast("Arquivo baixado")}
   else if(act==="printEntrega"){const w=window.open("","_blank");if(!w){toast("Libere pop-ups para imprimir.");return}w.document.open();w.document.write(entregaFile(pd).replace("</body>","<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body>"));w.document.close()}
   else if(act==="copyEntrega")navigator.clipboard.writeText(entregaTexto(pd)).then(()=>toast("Texto copiado"),()=>toast("Não deu para copiar."));
   else if(act==="openFile"){e.preventDefault();const f=await idbGet("arquivos",a.dataset.file);if(!f){toast("Arquivo não encontrado neste navegador.");return}
