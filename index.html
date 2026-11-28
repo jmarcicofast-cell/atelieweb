@@ -1712,6 +1712,19 @@ document.addEventListener("submit",async e=>{
     const novo={...S.perfil,...d};try{await idbPut("config",{...novo,id:"perfil"});S.perfil=novo;toast("Dados salvos")}catch(err){toast("Não foi possível salvar.")}}
 });
 document.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing&&e.target.matches(".awTaskOverlay .awCheckText")){
+    e.preventDefault();if(e.repeat||!pd||!awCardRow)return;
+    const input=e.target,path=input.dataset.devPath,row=devTarget(path),loc=awLocation(path);
+    if(!row||!loc.list||loc.parent!==awCardRow)return;
+    const name=input.value.trim();if(!name){input.focus();return}
+    row.texto=name;
+    const next=loc.list[loc.at+1];
+    if(!next||String(next.texto||"").trim())loc.list.splice(loc.at+1,0,{texto:"",feito:false});
+    const nextPath=awPath([...awParts(path).slice(0,-1),loc.at+1]);
+    awSync();salvarPD();devRefresh();
+    const field=Array.from(document.querySelectorAll(".awTaskOverlay .awCheckText")).find(el=>el.dataset.devPath===nextPath);field?.focus();
+    return;
+  }
   if((e.key==="Enter"||e.key===" ")&&e.target.matches(".workproject")){e.preventDefault();e.target.click();return}
   if(e.key==="Escape"){const lb=document.querySelector(".lb");if(lb){lb.remove();return}if(document.querySelector("dialog[open]"))return;if(document.querySelector(".awTaskOverlay")){e.preventDefault();awCloseCard();return}if($("#modalRoot").innerHTML)closeModal()}
   if(e.key==="Enter"&&e.target.id==="histIn"){e.preventDefault();document.querySelector('[data-act="addHist"]')?.click()}
