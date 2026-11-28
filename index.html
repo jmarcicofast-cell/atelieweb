@@ -1058,12 +1058,39 @@ function entregaTexto(p){
   if(p.instrucoes)L.push("*Como usar*",p.instrucoes,"");if(p.garantia)L.push("*Suporte*",p.garantia,"");
   L.push(S.perfil.nome||"");return L.join("\n");
 }
+async function baixarEntregaPDF(p){
+ const shared=todosAnexos(p).filter(a=>shareLink(p,a.id));
+ if(todosAnexos(p).length>shared.length&&!confirm("Alguns anexos ainda não têm link válido. Baixar PDF apenas com os links já gerados?"))return;
+ if(!window.jspdf?.jsPDF)await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js";script.onload=resolve;script.onerror=()=>reject(Error("Não foi possível carregar o gerador de PDF."));document.head.append(script)});
+ const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),P=S.perfil,c=byId(S.clientes,p.clienteId)||{};let y=19;
+ const ensure=h=>{if(y+h>279){doc.addPage();y=19}};
+ const write=(value,{size=11,bold=false,url="",color=[29,35,48]}={})=>{doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.setTextColor(...color);const step=size*0.45+1;const rows=doc.splitTextToSize(String(value??"").replace(/\r/g,""),174);for(const line of rows){ensure(step);doc.text(line,18,y);if(/^https?:\/\//i.test(url)){doc.link(18,y-size*0.37,Math.max(1,doc.getTextWidth(line)),step,{url})}y+=step} };
+ const section=t=>{ensure(20);y+=5;write(t.toUpperCase(),{size:11,bold:true,color:[109,63,224]});y+=1};
+ const link=(label,url)=>write(label,{url,color:[91,51,190],bold:true});
+ try{if(P.logo&&/^data:image\/(png|jpeg);/i.test(P.logo)){const m=doc.getImageProperties(P.logo);const w=Math.min(42,18*m.width/m.height);doc.addImage(P.logo,m.fileType,18,y,w,w*m.height/m.width);y+=w*m.height/m.width+5}}catch(e){}
+ write(P.nome||"Ateliê Web",{size:15,bold:true});write([P.email,P.telefone,P.site].filter(Boolean).join(" · "),{size:10});y+=3;write("DOCUMENTO DE ENTREGA · "+new Date().toLocaleDateString("pt-BR"),{size:10,color:[93,102,118]});y+=4;doc.setDrawColor(109,63,224);doc.line(18,y,192,y);y+=9;
+ write(p.titulo||"Projeto",{size:21,bold:true});write("Cliente: "+(c.nome||"—")+(c.empresa?" · "+c.empresa:"")+(p.dataInicio?" · Início "+dtBR(p.dataInicio):""));
+ const ac=(p.acessos||[]).filter(a=>a.entregar!==false&&(a.servico||a.login||a.senha)),lk=(p.links||[]).filter(l=>l.entregar!==false&&l.url);
+ if(ac.length){y+=3;write("Documento confidencial: contém dados de acesso. Guarde em local seguro.",{size:10,color:[122,82,0]})}
+ if(p.descricao){section("Sobre o projeto");write(p.descricao)}
+ if(p.tecnologias)write("Tecnologias / hospedagem: "+p.tecnologias);
+ if(lk.length){section("Links");for(const l of lk){write(l.titulo||"Link",{bold:true});link(l.url,l.url)}}
+ if(ac.length){section("Acessos");for(const a of ac){write(a.servico||"Acesso",{bold:true});if(a.url)link(a.url,a.url);if(a.login)write("Login: "+a.login);if(a.senha)write("Senha: "+a.senha);if(a.obs)write(a.obs);y+=2}}
+ if(shared.length){section("Anexos");write("Clique no nome ou no link para acessar. Links válidos por 30 dias a partir da geração.",{size:10});for(const a of shared){const url=shareLink(p,a.id);if(!url)continue;link(a.nome||"Anexo",url);if(a.tarefa)write(a.tarefa,{size:9});link(ehImg(a)?"Abrir imagem online":"Abrir ou baixar arquivo",url);y+=2}}
+ if(p.instrucoes){section("Como usar");write(p.instrucoes)}
+ const completed=(row,depth=0)=>{const kids=(row.subs||[]).flatMap(x=>completed(x,depth+1));return row.feito||kids.length?[("  ".repeat(depth))+(row.texto||"Tarefa"),...kids]:[]};
+ const done=(p.etapas||[]).flatMap(x=>completed(x));if(done.length){section("O que foi entregue");done.forEach(t=>write(t))}
+ if(p.garantia){section("Suporte e garantia");write(p.garantia)}
+ ensure(27);y+=16;doc.setDrawColor(60,60,60);doc.line(18,y,96,y);doc.line(114,y,192,y);y+=5;doc.setFontSize(10);doc.setTextColor(29,35,48);doc.text("Entregue por",18,y);doc.text("Recebido por",114,y);
+ const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(9);doc.setTextColor(120);doc.text(i+" / "+pages,192,289,{align:"right"})}
+ doc.save("entrega-"+(p.titulo||"projeto").replace(/[^\p{L}\p{N}]+/gu,"-")+".pdf");
+}
 function mEntrega(){
   const p=pd;
   openModal(`${mhead("Documento de entrega")}<div class="docpaper">${entregaHTML(p)}</div>
   <p style="color:var(--muted);font-size:13px;margin:12px 0 0">Gerado a partir do que você preencheu. Entram os acessos e links marcados como "entregar", as etapas concluídas e os anexos do projeto, proposta e tarefas. Revise os arquivos antes de enviar. Gere links individuais para os anexos que deseja disponibilizar no PDF. Links válidos por 30 dias, revogáveis.</p>
   <div class="mfoot"><div class="g"><button class="btn" data-act="voltarProj">Voltar e editar</button><button class="btn" data-act="copyEntrega">Copiar texto</button></div>
-  <div class="g"><button class="btn" data-act="dlEntrega">Baixar HTML</button><button class="btn primary" data-act="printEntrega">Imprimir / PDF</button></div></div>`,true);
+  <div class="g"><button class="btn" data-act="dlEntrega">Baixar HTML</button><button class="btn" data-act="printEntrega">Imprimir</button><button class="btn primary" data-act="pdfEntregaDireto">Baixar PDF com links</button></div></div>`,true);
 }
 
 /* orçamento */
@@ -1555,6 +1582,7 @@ document.addEventListener("click",async e=>{
   else if(act==="verEntrega"){await persistPD();mEntrega()}
   else if(act==="voltarProj")renderProjeto();
   else if(act==="dlEntrega"){const project=pd;const embedded=Object.create(null);for(const a of todosAnexos(project)){try{const f=await idbGet("arquivos",a.id);if(f?.blob){const data=await toB64(f.blob);const safeType=/^data:image\/(png|jpeg|gif|webp|bmp|avif);base64,/i.test(data);embedded[a.id]=safeType?data:data.replace(/^data:[^,]*,/, "data:application/octet-stream;base64,")}}catch(err){}}baixar(`entrega-${(pd.titulo||"projeto").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}.html`,new Blob([entregaFile(project,embedded)],{type:"text/html"}));toast("Arquivo baixado")}
+  else if(act==="pdfEntregaDireto"){a.disabled=true;try{await baixarEntregaPDF(pd)}catch(err){toast(err.message||"Não foi possível gerar PDF")}finally{a.disabled=false}}
   else if(act==="printEntrega"){const w=window.open("","_blank");if(!w){toast("Libere pop-ups para imprimir.");return}w.document.open();w.document.write(entregaFile(pd,{}).replace("</body>","<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body>"));w.document.close()}
   else if(act==="copyEntrega")navigator.clipboard.writeText(entregaTexto(pd)).then(()=>toast("Texto copiado"),()=>toast("Não deu para copiar."));
   else if(act==="openFile"){e.preventDefault();const f=await idbGet("arquivos",a.dataset.file);if(!f){toast("Arquivo não encontrado neste navegador.");return}
