@@ -284,6 +284,16 @@ h1{font-size:clamp(27px,3vw,36px);letter-spacing:-.045em;line-height:1.1}h2{font
 .rtDialog label{min-width:0}
 .rtDialog input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);vertical-align:middle}
 @media(max-width:520px){.rtWeek{gap:1px}.rtWrap .panel{padding:12px}.rtRow{gap:2px}.rtWeek button{padding:7px 0!important}.rtDialog{padding:15px}}
+.hrPanel{margin-bottom:14px}
+.hrTotals,.hrFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:0;min-width:0;padding:0;margin:0}
+.hrTotals{margin:14px 0;background:var(--bg);border-radius:10px;padding:12px}
+.hrTotals strong{font:600 22px var(--f-display);display:block;margin-top:4px}
+.hrPanel summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}
+.hrPanel label{max-width:210px;margin:12px 0}
+.hrLine{display:flex;width:100%;justify-content:space-between;text-align:left;gap:10px;overflow-wrap:anywhere;align-items:center}
+.hrLine b{white-space:nowrap}
+.rtDialog output{color:var(--accent);font-weight:600}
+.rtRow button[data-hours]{color:var(--accent)!important;font-size:13px!important}
 </style>
 <style>@media print{.no-print,[data-act="revokeShare"],[data-act="createShare"]{display:none!important}}</style><style>
 .modal:has(.awProjectHeader){max-width:1260px;padding:24px 28px}
@@ -341,7 +351,7 @@ h1{font-size:clamp(27px,3vw,36px);letter-spacing:-.045em;line-height:1.1}h2{font
 (function(){
 const ST={status:[["rascunho","Rascunho"],["enviada","Enviada"],["negociacao","Em negociação"],["aprovada","Aprovada"],["recusada","Recusada"]]};
 const STL=Object.fromEntries(ST.status);
-const S={routines:[],tab:"painel",projetos:[],clientes:[],propostas:[],orcamentos:[],plataformas:[],perfil:{},db:null,assets:null,downloads:null,canWrite:true,filtro:{q:"",status:"",plat:""}};
+const S={routines:[],hours:[],tab:"painel",projetos:[],clientes:[],propostas:[],orcamentos:[],plataformas:[],perfil:{},db:null,assets:null,downloads:null,canWrite:true,filtro:{q:"",status:"",plat:""}};
 const $=s=>document.querySelector(s);
 const tabLabels={rotina:"Rotina",painel:"Painel",plataformas:"Plataformas",propostas:"Propostas",projetos:"Projetos",chat:"Chat",pedidos:"Pedidos do site",clientes:"Clientes",orcamentos:"Orçamentos",perfil:"Meus dados",usuarios:"Usuários"};
 try{const theme=localStorage.getItem("atelieWorkspaceTheme");if(theme)document.documentElement.dataset.theme=theme}catch(e){}
@@ -375,7 +385,7 @@ async function idbPut(c,v){if(c!=="arquivos")v={...v,_m:Date.now()};const r=awai
 async function idbDel(c,id){const r=await idbDelL(c,id);nuvemDel(c,id);return r}
 async function idbGet(c,id){const r=await idbGetL(c,id);if(r||c!=="arquivos")return r;return baixarArqNuvem(id)}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-async function loadAll(){for(const c of ["clientes","propostas","orcamentos","plataformas","projetos"])S[c]=await idbAll(c);S.routines=(await idbAll("config")).filter(x=>String(x.id).startsWith("routine-"));const p=await idbGet("config","perfil");S.perfil=p?strip(p):{}}
+async function loadAll(){for(const c of ["clientes","propostas","orcamentos","plataformas","projetos"])S[c]=await idbAll(c);const records=await idbAll("config");S.hours=records.filter(x=>String(x.id).startsWith("hours-"));S.routines=records.filter(x=>String(x.id).startsWith("routine-"));const p=await idbGet("config","perfil");S.perfil=p?strip(p):{}}
 async function boot(){
   render();
   try{IDB=await idbOpen();S.db=true;S.assets=true;S.downloads=true;
@@ -1799,12 +1809,14 @@ function vRoutine(){
     return `<div class="rtRow ${done?"done":""}" data-rt-id="${esc(t.id)}" data-key="${esc(key)}">
       <button class="rtMark" data-rt="check" aria-label="${done?"Reabrir":"Concluir"} ${esc(t.title)}" aria-pressed="${done}">${done?"✓":"○"}</button>
       <button class="rtText" data-rt="edit"><b>${esc(t.title)}</b>${meta?`<small>${esc(meta)}</small>`:""}</button>
+      <button data-hours="" aria-label="Registrar horas para ${esc(t.title)}">+ Horas</button>
       <button class="rtMark" data-rt="star" aria-label="Importante" aria-pressed="${t.star}">${t.star?"★":"☆"}</button></div>`;
   };
   const late=rtView==="day"&&rtDay===today?items.filter(t=>t.date&&t.date<today&&t.repeat==="none"&&!t.done.length).sort((a,b)=>a.date.localeCompare(b.date)):[];
   return `<section class="rtWrap">
     <div class="rtBar"><div><h1>Rotina de trabalho</h1><small>Agenda e tarefas compartilhadas com a equipe</small></div><button class="btn primary" data-rt="new">+ Nova tarefa</button></div>
     <div class="rtTabs">${Object.entries(rtLabels).map(([k,v])=>`<button class="btn" data-rt-view="${k}" aria-pressed="${k===rtView}">${v}</button>`).join("")}</div>
+    ${hrPanel(rtDay,week)}
     <div class="panel">
     ${rtView==="day"?`<div class="rtBar"><h2>${rtDay===today?"Hoje, ":""}${rtParse(rtDay).toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"})}</h2>
       <div><button data-rt-day="${rtShift(rtDay,-7)}" aria-label="Semana anterior">❮</button> <button class="btn sm" data-rt-day="${today}">Hoje</button> <button data-rt-day="${rtShift(rtDay,7)}" aria-label="Próxima semana">❯</button></div></div>
@@ -1876,6 +1888,93 @@ document.addEventListener("click",e=>{
   if(rt==="star")rtSave({...t,star:!t.star});
   if(rt==="check")rtSave({...t,done:t.done.includes(key)?t.done.filter(d=>d!==key):[...t.done,key]});
 });
+/* Horas efetivas são independentes da agenda e da conclusão das tarefas. */
+const hrOwner=()=>temAcesso()?W.user.email.toLowerCase():"local";
+const hrClock=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
+const hrFmt=n=>Math.floor(n/60)+"h "+String(n%60).padStart(2,"0")+"min";
+let hrExpanded=false;
+function hrPanel(day,week){
+  const list=S.hours.filter(h=>h.owner===hrOwner());
+  const sum=rows=>hrFmt(rows.reduce((n,h)=>n+h.minutes,0));
+  const daily=list.filter(h=>h.day===day);
+  const weekly=list.filter(h=>h.day>=week&&h.day<rtShift(week,7)).sort((a,b)=>b.day.localeCompare(a.day)||a.start.localeCompare(b.start));
+  return `<section class="panel hrPanel">
+    <div class="rtBar"><div><b>Horas trabalhadas</b><small>${hrOwner()==="local"?"Registro local deste navegador":"Meus registros"} · Visíveis à equipe do CRM</small></div>
+    <button class="btn primary" data-hours="">+ Registrar horas</button></div>
+    <div class="hrTotals"><div><small>${day===rtToday()?"Hoje":dtBR(day)}</small><strong>${sum(daily)}</strong></div>
+    <div><small>Semana · ${dtBR(week).slice(0,5)} a ${dtBR(rtShift(week,6)).slice(0,5)}</small><strong>${sum(weekly)}</strong></div></div>
+    <details id="hrHistory" ${hrExpanded?"open":""}><summary>Registros da semana (${weekly.length})</summary>
+    <label class="f">Consultar data<input type="date" id="hrDate" value="${day}"></label>
+    ${weekly.map(h=>`<button class="hrLine" data-hours="${esc(h.id)}"><span>${dtBR(h.day).slice(0,5)} · ${esc(h.label)}<small>${h.start?esc(h.start+" – "+h.end)+(h.pause?" · "+h.pause+" min de pausa":""):"Duração manual"}</small></span><b>${hrFmt(h.minutes)}</b></button>`).join("")||"<small>Sem horas registradas nesta semana.</small>"}
+    </details></section>`;
+}
+function hrEditor(old,task){
+  const owner=hrOwner(),dlg=document.createElement("dialog");
+  const h=old||{day:rtView==="day"?rtDay:rtToday(),label:task?.title||"",start:"",end:"",pause:0,minutes:0};
+  dlg.className="rtDialog";
+  dlg.innerHTML=`<form>
+    <div class="rtBar"><h2>${old?"Editar horas":"Registrar horas"}</h2><button type="button" class="btn" aria-label="Fechar">×</button></div>
+    <label class="f">Data trabalhada<input required type="date" name="day" max="${rtToday()}" value="${h.day>rtToday()?rtToday():h.day}"></label>
+    <label class="f">Tarefa ou atividade<input name="label" maxlength="180" list="hrTasks" placeholder="Expediente" value="${esc(h.label)}"></label>
+    <datalist id="hrTasks">${S.routines.map(t=>`<option value="${esc(t.title)}"></option>`).join("")}</datalist>
+    <label class="f">Como registrar<select name="mode"><option value="clock">Início, fim e intervalo</option><option value="duration" ${old&&!h.start?"selected":""}>Duração trabalhada</option></select></label>
+    <fieldset class="hrFields">
+      <label class="f">Início<input required type="time" name="start" value="${esc(h.start)}"></label>
+      <label class="f">Fim<input required type="time" name="end" value="${esc(h.end)}"></label>
+      <label class="f" style="grid-column:1/-1">Intervalo (minutos)<input type="number" name="pause" min="0" max="1439" value="${h.pause}"></label>
+    </fieldset>
+    <fieldset class="hrFields">
+      <label class="f">Horas<input type="number" min="0" max="24" name="hours" value="${Math.floor(h.minutes/60)}"></label>
+      <label class="f">Minutos<input type="number" min="0" max="59" name="mins" value="${h.minutes%60}"></label>
+    </fieldset>
+    <output aria-live="polite"></output>
+    <div class="rtBar">${old?'<button class="btn danger" type="button">Excluir</button>':""}<button class="btn primary">Salvar horas</button></div>
+    </form>`;
+  const f=dlg.querySelector("form"),fields=f.elements,sets=f.querySelectorAll("fieldset"),out=f.querySelector("output");
+  function calculate(){
+    const manual=fields.mode.value==="duration";
+    sets.forEach((s,i)=>s.hidden=s.disabled=i===Number(!manual));
+    const start=manual?"":fields.start.value,end=manual?"":fields.end.value,pause=manual?0:Number(fields.pause.value);
+    const minutes=manual?Number(fields.hours.value)*60+Number(fields.mins.value):hrClock(end)-hrClock(start)-pause;
+    const others=S.hours.filter(x=>x.owner===owner&&x.day===fields.day.value&&x.id!==old?.id);
+    let error="";
+    if(!manual&&(!start||!end))error="Informe o início e o fim do expediente.";
+    else if(!manual&&end<=start)error="O fim deve ser após o início no mesmo dia. Para turnos noturnos, registre a duração por dia.";
+    else if(minutes<=0)error="O tempo trabalhado deve ser maior que zero.";
+    else if(!manual&&others.some(x=>x.start&&x.start<end&&start<x.end))error="Já existem horas registradas nesse período.";
+    else if(others.reduce((n,x)=>n+x.minutes,minutes)>1440)error="O total do dia ultrapassa 24 horas.";
+    out.textContent=error||"Tempo trabalhado · "+hrFmt(minutes);
+    return error?null:{start,end,pause,minutes,owner,day:fields.day.value,label:fields.label.value.trim()||"Expediente"};
+  }
+  f.oninput=calculate;calculate();
+  f.querySelector("button").onclick=()=>dlg.close();
+  dlg.onclose=()=>dlg.remove();
+  if(old)f.querySelector(".danger").onclick=async()=>{
+    if(owner!==hrOwner()||!confirm("Excluir este registro de horas?"))return;
+    await del("config",old.id);if(!byId(S.hours,old.id))dlg.close();
+  };
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const record=calculate();if(!record)return;
+    if(owner!==hrOwner()){out.textContent="A conta mudou. Abra o registro novamente.";return}
+    const btn=f.querySelector(".primary");btn.disabled=true;
+    try{
+      await idbPut("config",{...record,id:old?.id||"hours-"+uid()});
+      await loadAll();rtDay=record.day;hrExpanded=true;render();dlg.close();
+    }catch{out.textContent="Não foi possível salvar as horas.";btn.disabled=false}
+  };
+  document.body.append(dlg);dlg.showModal();
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-hours]");if(!b)return;
+  const id=b.dataset.hours,old=byId(S.hours,id);
+  if(id&&old?.owner!==hrOwner())return;
+  hrEditor(old,byId(S.routines,b.closest(".rtRow")?.dataset.rtId));
+});
+document.addEventListener("change",e=>{
+  if(e.target.id==="hrDate"&&e.target.value){rtDay=e.target.value;hrExpanded=true;render()}
+});
+document.addEventListener("toggle",e=>{if(e.target.id==="hrHistory"&&e.target.isConnected)hrExpanded=e.target.open},true);
 
 boot();
 })();
