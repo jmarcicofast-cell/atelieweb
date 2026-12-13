@@ -272,7 +272,21 @@ h1{font-size:clamp(27px,3vw,36px);letter-spacing:-.045em;line-height:1.1}h2{font
 .rtWeek [aria-pressed=true] i{background:white}
 .rtTabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 12px}
 .rtTabs [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
-.rtQuick{margin:16px 0}
+.rtQuick{margin:16px 0;flex-wrap:wrap}
+.rtQuick.scheduled{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:end}
+.rtTimes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
+.rtTimes label.f,.rtTimes input{min-width:0;width:100%;box-sizing:border-box}
+.rtQuick .rtTimes,.rtQuick .rtPreview{grid-column:1/-1}
+.rtQuick.scheduled #rtInput{width:100%;grid-column:1}
+.rtQuick.scheduled .btn{grid-column:2;grid-row:1}
+.rtPreview{font-weight:600;font-size:13px;color:var(--accent)}
+.rtPreview:empty{display:none}.rtPreview.invalid{color:var(--bad)}
+@media(max-width:540px){
+.rtTimes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rtTimes label:last-child{grid-column:1/-1}
+.rtQuick.scheduled{grid-template-columns:minmax(0,1fr)}
+.rtQuick.scheduled .btn{grid-column:1;grid-row:auto;width:100%}
+}
 .rtQuick input,.rtText{min-width:0;flex:1}
 .rtRow{border-top:1px solid var(--line);padding:10px 0}
 .rtText{text-align:left;overflow-wrap:anywhere}
@@ -1783,6 +1797,34 @@ function rtShift(s,n){const d=rtParse(s);d.setDate(d.getDate()+n);return rtDate(
 const rtLabels={day:"Agenda",all:"Tarefas",repeat:"Rotinas",star:"Importantes"};
 const rtCycles={none:"Não repetir",daily:"Todos os dias",work:"Segunda a sexta",weekly:"Toda semana"};
 let rtDay=rtToday(),rtView="day",rtDraft="";
+let rtTimes={time:"",endTime:"",breakMin:""};
+function rtSchedule(t){
+  const time=t.time||"",endTime=t.endTime||"",pause=Number(t.breakMin||0);
+  if(!time&&endTime)return {error:"Informe o horário de início."};
+  if(pause&&(!time||!endTime))return {error:"Informe início e fim para descontar o intervalo."};
+  if(!endTime)return {label:time};
+  if(endTime<=time)return {error:"O fim deve ser depois do início no mesmo dia."};
+  const minutes=hrClock(endTime)-hrClock(time)-pause;
+  if(!Number.isInteger(pause)||pause<0||minutes<=0)return {error:"O intervalo deve ser menor que a duração da rotina."};
+  return {minutes,label:time+" – "+endTime+(pause?" · "+pause+" min de intervalo":"")+" · "+hrFmt(minutes)};
+}
+function rtTimeFields(t){
+  const info=rtSchedule(t);
+  return `<div class="rtTimes">
+    <label class="f">Início<input type="time" name="time" value="${esc(t.time||"")}"></label>
+    <label class="f">Fim<input type="time" name="endTime" value="${esc(t.endTime||"")}"></label>
+    <label class="f">Intervalo (min)<input type="number" name="breakMin" min="0" max="1439" step="1" placeholder="0" value="${esc(String(t.breakMin||""))}"></label>
+  </div><output class="rtPreview${info.error?" invalid":""}" aria-live="polite">${esc(info.error||(info.minutes?"Duração prevista · "+hrFmt(info.minutes):""))}</output>`;
+}
+function rtReadTimes(form){
+  const {time,endTime,breakMin}=form.elements;
+  const values={time:time.value,endTime:endTime.value,breakMin:breakMin.value};
+  const info=rtSchedule(values),output=form.querySelector(".rtPreview");
+  endTime.setCustomValidity(info.error||"");
+  output.textContent=info.error||(info.minutes?"Duração prevista · "+hrFmt(info.minutes):"");
+  output.classList.toggle("invalid",!!info.error);
+  return values;
+}
 function rtOccurs(t,d){
   if(!t.date||d<t.date)return false;
   const w=rtParse(d).getDay();
@@ -1805,7 +1847,7 @@ function vRoutine(){
     .map(t=>{const key=rtNext(t,rtView==="day"?rtDay:today);return {t,key,done:t.done.includes(key)}});
   rows.sort((a,b)=>a.done-b.done||a.key.localeCompare(b.key)||b.t.star-a.t.star||(a.t.time||"99").localeCompare(b.t.time||"99"));
   const row=({t,key,done})=>{
-    const meta=[t.time,key==="once"?"Sem data":rtView!=="day"&&dtBR(key),t.repeat!=="none"&&rtCycles[t.repeat],t.note].filter(Boolean).join(" · ");
+    const meta=[rtSchedule(t).label||t.time,key==="once"?"Sem data":rtView!=="day"&&dtBR(key),t.repeat!=="none"&&rtCycles[t.repeat],t.note].filter(Boolean).join(" · ");
     return `<div class="rtRow ${done?"done":""}" data-rt-id="${esc(t.id)}" data-key="${esc(key)}">
       <button class="rtMark" data-rt="check" aria-label="${done?"Reabrir":"Concluir"} ${esc(t.title)}" aria-pressed="${done}">${done?"✓":"○"}</button>
       <button class="rtText" data-rt="edit"><b>${esc(t.title)}</b>${meta?`<small>${esc(meta)}</small>`:""}</button>
@@ -1822,7 +1864,7 @@ function vRoutine(){
       <div><button data-rt-day="${rtShift(rtDay,-7)}" aria-label="Semana anterior">❮</button> <button class="btn sm" data-rt-day="${today}">Hoje</button> <button data-rt-day="${rtShift(rtDay,7)}" aria-label="Próxima semana">❯</button></div></div>
       <div class="rtWeek">${days}</div>`:`<h2>${rtLabels[rtView]}</h2>`}
     <small>${rows.filter(r=>r.done).length} de ${rows.length} concluídas</small>
-    <form class="rtQuick" id="rtQuick"><input id="rtInput" aria-label="Tarefa rápida" maxlength="180" required placeholder="${{day:"Adicionar para "+dtBR(rtDay),all:"Adicionar sem data",repeat:"Adicionar rotina diária",star:"Adicionar importante para hoje"}[rtView]}" value="${esc(rtDraft)}"><button class="btn primary">Adicionar</button></form>
+    <form class="rtQuick ${rtView==="all"?"":"scheduled"}" id="rtQuick"><input id="rtInput" aria-label="Tarefa rápida" maxlength="180" required placeholder="${{day:"Adicionar para "+dtBR(rtDay),all:"Adicionar sem data",repeat:"Adicionar rotina diária",star:"Adicionar importante para hoje"}[rtView]}" value="${esc(rtDraft)}">${rtView==="all"?"":rtTimeFields(rtTimes)}<button class="btn primary">Adicionar</button></form>
     ${rows.map(row).join("")||'<p style="color:var(--muted)">Nenhuma tarefa nesta lista.</p>'}
     ${late.length?`<h3 style="color:var(--bad)">Em atraso</h3>${late.map(t=>row({t:{...t,note:[dtBR(t.date),t.note].filter(Boolean).join(" · ")},key:t.date,done:false})).join("")}`:""}
     </div></section>`;
@@ -1831,14 +1873,15 @@ async function rtSave(t){
   try{await save("config",t.id,t);return true}catch{return false}
 }
 function rtNew(title){
-  return {id:"routine-"+uid(),title,date:rtView==="all"?"":rtView==="day"?rtDay:rtToday(),time:"",repeat:rtView==="repeat"?"daily":"none",star:rtView==="star",note:"",done:[]};
+  return {id:"routine-"+uid(),title,date:rtView==="all"?"":rtView==="day"?rtDay:rtToday(),...(rtView==="all"?{time:"",endTime:"",breakMin:""}:rtTimes),repeat:rtView==="repeat"?"daily":"none",star:rtView==="star",note:"",done:[]};
 }
 function rtEditor(old){
   const t=old||rtNew(rtDraft),dlg=document.createElement("dialog");
   dlg.className="rtDialog";
   dlg.innerHTML=`<form><div class="rtBar"><h2>${old?"Editar tarefa":"Nova tarefa"}</h2><button type="button" class="btn" aria-label="Fechar">×</button></div>
     <label class="f">Tarefa<input name="title" autofocus required maxlength="180" value="${esc(t.title)}"></label>
-    <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px"><label class="f">Data de início<input type="date" name="date" value="${esc(t.date)}"></label><label class="f">Horário<input type="time" name="time" value="${esc(t.time)}"></label></div>
+    <label class="f">Data de início<input type="date" name="date" value="${esc(t.date)}"></label>
+    ${rtTimeFields(t)}
     <label class="f">Repetição<select name="repeat">${Object.entries(rtCycles).map(([k,v])=>`<option value="${k}" ${k===t.repeat?"selected":""}>${v}</option>`).join("")}</select></label>
     <label class="f">Notas<textarea name="note" maxlength="1500" rows="3">${esc(t.note)}</textarea></label>
     <label><input type="checkbox" name="star" ${t.star?"checked":""}> Importante</label>
@@ -1852,7 +1895,7 @@ function rtEditor(old){
     await del("config",t.id);if(!byId(S.routines,t.id))dlg.close();
   };
   const f=dlg.querySelector("form"),fields=f.elements;
-  f.oninput=()=>{fields.date.required=!!fields.time.value||fields.repeat.value!=="none";fields.namedItem("title").setCustomValidity("")};
+  f.oninput=()=>{rtReadTimes(f);fields.date.required=!!fields.time.value||fields.repeat.value!=="none";fields.namedItem("title").setCustomValidity("")};f.oninput();
   f.onsubmit=async e=>{
     e.preventDefault();
     const data=formData(f);
@@ -1862,20 +1905,28 @@ function rtEditor(old){
     const updated={...current,...data,star:fields.star.checked};
     if(t.repeat==="none"&&updated.repeat==="none"&&current.done.length)updated.done=[updated.date||"once"];
     if(t.repeat!==updated.repeat)updated.done=[];
-    const prev=[rtDay,rtView,rtDraft];
+    const prev=[rtDay,rtView,rtDraft,rtTimes];
     rtView=updated.date?"day":"all";rtDay=updated.date?rtNext(updated,updated.date):rtToday();
-    if(!old)rtDraft="";
-    if(await rtSave(updated))dlg.close();else [rtDay,rtView,rtDraft]=prev;
+    if(!old){rtDraft="";rtTimes={}}
+    if(await rtSave(updated))dlg.close();else [rtDay,rtView,rtDraft,rtTimes]=prev;
   };
   dlg.showModal();
 }
-document.addEventListener("input",e=>{if(e.target.id==="rtInput")rtDraft=e.target.value});
+document.addEventListener("input",e=>{if(e.target.id==="rtInput")rtDraft=e.target.value;else if(e.target.form?.id==="rtQuick"&&e.target.name)rtTimes=rtReadTimes(e.target.form)});
 document.addEventListener("submit",async e=>{
   if(e.target.id!=="rtQuick")return;
   e.preventDefault();
   const title=rtDraft.trim();if(!title)return;
-  rtDraft="";
-  if(await rtSave(rtNew(title)))$("#rtInput")?.focus();else rtDraft=title;
+  if(e.target.elements.time){
+    rtTimes=rtReadTimes(e.target);
+    if(!e.target.reportValidity())return;
+  }
+  const task=rtNew(title),previous=rtTimes;
+  const button=e.target.querySelector("button");
+  if(button.disabled)return;
+  button.disabled=true;rtDraft="";rtTimes={};
+  if(await rtSave(task))$("#rtInput")?.focus();
+  else{rtDraft=title;rtTimes=previous;button.disabled=false}
 });
 document.addEventListener("click",e=>{
   const b=e.target.closest(".rtWrap button");if(!b)return;
@@ -1910,7 +1961,7 @@ function hrPanel(day,week){
 }
 function hrEditor(old,task){
   const owner=hrOwner(),dlg=document.createElement("dialog");
-  const h=old||{day:rtView==="day"?rtDay:rtToday(),label:task?.title||"",start:"",end:"",pause:0,minutes:0};
+  const h=old||{day:rtView==="day"?rtDay:rtToday(),label:task?.title||"",start:task?.time||"",end:task?.endTime||"",pause:Number(task?.breakMin||0),minutes:0};
   dlg.className="rtDialog";
   dlg.innerHTML=`<form>
     <div class="rtBar"><h2>${old?"Editar horas":"Registrar horas"}</h2><button type="button" class="btn" aria-label="Fechar">×</button></div>
